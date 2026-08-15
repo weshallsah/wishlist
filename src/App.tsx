@@ -396,7 +396,9 @@ function App() {
                         View item ↗
                       </a>
                     )}
-                    <span className="muted">added {item.added}</span>
+                    {item.added && (
+                      <span className="muted">added {item.added}</span>
+                    )}
                   </div>
                 </div>
                 <div className="item-actions">

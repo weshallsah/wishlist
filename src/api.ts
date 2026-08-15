@@ -1,4 +1,5 @@
-import type { WishItem } from './types'
+import type { Priority, WishItem } from './types'
+import { PRIORITIES } from './types'
 
 const SCRIPT_URL_KEY = 'wishlist:scriptUrl'
 const LOCAL_ITEMS_KEY = 'wishlist:items'
@@ -19,14 +20,35 @@ export function isConnected(): boolean {
   return getScriptUrl() !== ''
 }
 
+/**
+ * Coerce an item from any source (old Apps Script deployments, old
+ * localStorage formats, hand-edited sheet rows) into the current shape.
+ * Older versions stored price as a number or null; priority may arrive
+ * with any casing or be blank.
+ */
+function normalize(raw: unknown): WishItem {
+  const it = (raw ?? {}) as Record<string, unknown>
+  const priority = String(it.priority ?? 'medium').toLowerCase()
+  return {
+    id: String(it.id ?? ''),
+    name: String(it.name ?? ''),
+    price: it.price == null ? '' : String(it.price),
+    link: String(it.link ?? ''),
+    priority: (PRIORITIES as string[]).includes(priority)
+      ? (priority as Priority)
+      : 'medium',
+    bought: it.bought === true || String(it.bought).toUpperCase() === 'TRUE',
+    added: String(it.added ?? ''),
+  }
+}
+
 // ---------- local backend ----------
 
 function readLocal(): WishItem[] {
   try {
     const raw = localStorage.getItem(LOCAL_ITEMS_KEY)
-    const items = raw ? (JSON.parse(raw) as WishItem[]) : []
-    // Older versions stored price as a number or null.
-    return items.map((it) => ({ ...it, price: it.price == null ? '' : String(it.price) }))
+    const items = raw ? (JSON.parse(raw) as unknown[]) : []
+    return items.map(normalize)
   } catch {
     return []
   }
@@ -61,7 +83,7 @@ async function callScript(body?: object): Promise<WishItem[]> {
   if (!data.ok || !data.items) {
     throw new Error(data.error ?? 'Google Sheets returned an error')
   }
-  return data.items
+  return data.items.map(normalize)
 }
 
 // ---------- public interface ----------

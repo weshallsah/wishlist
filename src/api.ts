@@ -24,7 +24,9 @@ export function isConnected(): boolean {
 function readLocal(): WishItem[] {
   try {
     const raw = localStorage.getItem(LOCAL_ITEMS_KEY)
-    return raw ? (JSON.parse(raw) as WishItem[]) : []
+    const items = raw ? (JSON.parse(raw) as WishItem[]) : []
+    // Older versions stored price as a number or null.
+    return items.map((it) => ({ ...it, price: it.price == null ? '' : String(it.price) }))
   } catch {
     return []
   }

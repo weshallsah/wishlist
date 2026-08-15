@@ -3,7 +3,8 @@ export type Priority = 'high' | 'medium' | 'low'
 export interface WishItem {
   id: string
   name: string
-  price: number | null
+  /** Free text, e.g. "1299", "1.5k", "₹500", "TBD". Empty string = no price. */
+  price: string
   link: string
   priority: Priority
   bought: boolean

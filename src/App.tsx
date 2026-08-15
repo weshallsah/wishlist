@@ -23,9 +23,36 @@ function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-function formatPrice(price: number | null): string | null {
-  if (price === null || Number.isNaN(price)) return null
-  return `${CURRENCY}${price.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+/**
+ * Pull a numeric value out of free-text price like "1299", "1.5k", "₹500",
+ * "2,000rs", "1.2 lakh". Returns null if there's no parsable number ("TBD").
+ */
+function parsePrice(raw: string): number | null {
+  const s = raw.trim().toLowerCase().replace(/rs\.?|inr|[₹$€£,\s]/g, '')
+  const m = s.match(/^(\d+(?:\.\d+)?)(k|l|lakh|lac|m|cr|crore)?$/)
+  if (!m) return null
+  const mult: Record<string, number> = {
+    k: 1e3,
+    l: 1e5,
+    lakh: 1e5,
+    lac: 1e5,
+    m: 1e6,
+    cr: 1e7,
+    crore: 1e7,
+  }
+  return parseFloat(m[1]) * (m[2] ? mult[m[2]] : 1)
+}
+
+function formatAmount(amount: number): string {
+  return `${CURRENCY}${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+}
+
+/** Show a typed price: prettify plain numbers, leave anything else as typed. */
+function displayPrice(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) return formatAmount(Number(trimmed))
+  return trimmed
 }
 
 function App() {
@@ -74,12 +101,11 @@ function App() {
     e.preventDefault()
     const name = draft.name.trim()
     if (!name) return
-    const price = draft.price.trim() === '' ? null : Number(draft.price)
     const existing = editingId ? items.find((it) => it.id === editingId) : null
     const item: WishItem = {
       id: existing?.id ?? api.newId(),
       name,
-      price: price !== null && Number.isNaN(price) ? null : price,
+      price: draft.price.trim(),
       link: draft.link.trim(),
       priority: draft.priority,
       bought: existing?.bought ?? false,
@@ -98,7 +124,7 @@ function App() {
     setEditingId(item.id)
     setDraft({
       name: item.name,
-      price: item.price === null ? '' : String(item.price),
+      price: item.price,
       link: item.link,
       priority: item.priority,
     })
@@ -146,8 +172,8 @@ function App() {
   const wantedTotal = useMemo(
     () =>
       items
-        .filter((it) => !it.bought && it.price !== null)
-        .reduce((sum, it) => sum + (it.price ?? 0), 0),
+        .filter((it) => !it.bought)
+        .reduce((sum, it) => sum + (parsePrice(it.price) ?? 0), 0),
     [items],
   )
 
@@ -227,7 +253,7 @@ function App() {
             </span>
             {wantedTotal > 0 && (
               <span className="stats-total">
-                Still wishing for <strong>{formatPrice(wantedTotal)}</strong>
+                Still wishing for <strong>{formatAmount(wantedTotal)}</strong>
               </span>
             )}
           </div>
@@ -259,10 +285,9 @@ function App() {
           <label className="field field-price">
             <span>Price</span>
             <input
-              type="number"
-              min="0"
-              step="any"
-              placeholder="0"
+              type="text"
+              inputMode="text"
+              placeholder="e.g. 1299 or 1.5k"
               value={draft.price}
               onChange={(e) => setDraft({ ...draft, price: e.target.value })}
             />
@@ -339,7 +364,7 @@ function App() {
       ) : (
         <ul className="items">
           {visible.map((item) => {
-            const price = formatPrice(item.price)
+            const price = displayPrice(item.price)
             return (
               <li
                 key={item.id}

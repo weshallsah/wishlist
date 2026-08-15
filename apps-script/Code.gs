@@ -28,7 +28,7 @@ function rowToItem_(row) {
   return {
     id: String(row[0]),
     name: String(row[1]),
-    price: row[2] === '' || row[2] === null ? null : Number(row[2]),
+    price: row[2] === null || row[2] === undefined ? '' : String(row[2]),
     link: String(row[3] || ''),
     priority: String(row[4] || 'medium'),
     bought: row[5] === true || String(row[5]).toUpperCase() === 'TRUE',
@@ -43,7 +43,7 @@ function itemToRow_(item) {
   return [
     item.id,
     item.name,
-    item.price === null || item.price === undefined ? '' : item.price,
+    item.price === null || item.price === undefined ? '' : String(item.price),
     item.link || '',
     item.priority || 'medium',
     item.bought === true,

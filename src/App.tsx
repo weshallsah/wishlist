@@ -191,11 +191,11 @@ function App() {
       <header className="app-header">
         <div className="brand">
           <span className="brand-icon" aria-hidden="true">
-            🎁
+            📖
           </span>
           <div>
             <h1>Wish List</h1>
-            <p className="tagline">Everything you're dreaming of, in one place</p>
+            <p className="tagline">A little book of everything you dream of</p>
           </div>
         </div>
         <button

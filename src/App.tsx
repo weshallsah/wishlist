@@ -9,6 +9,9 @@ type Filter = 'all' | 'wanted' | 'got'
 
 const PRIORITY_ORDER: Record<Priority, number> = { high: 0, medium: 1, low: 2 }
 
+// Change this to your currency symbol if needed (e.g. '$', '€')
+const CURRENCY = '₹'
+
 const emptyDraft = {
   name: '',
   price: '',
@@ -19,9 +22,6 @@ const emptyDraft = {
 function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
-
-// Change this to your currency symbol if needed (e.g. '$', '€')
-const CURRENCY = '₹'
 
 function formatPrice(price: number | null): string | null {
   if (price === null || Number.isNaN(price)) return null
@@ -156,18 +156,30 @@ function App() {
     wanted: items.filter((it) => !it.bought).length,
     got: items.filter((it) => it.bought).length,
   }
+  const progress = counts.all === 0 ? 0 : Math.round((counts.got / counts.all) * 100)
 
   return (
     <div className="app">
+      <div className="glow" aria-hidden="true" />
+
       <header className="app-header">
-        <h1>🎁 Wish List</h1>
+        <div className="brand">
+          <span className="brand-icon" aria-hidden="true">
+            🎁
+          </span>
+          <div>
+            <h1>Wish List</h1>
+            <p className="tagline">Everything you're dreaming of, in one place</p>
+          </div>
+        </div>
         <button
           type="button"
           className={`status-chip ${connected ? 'is-connected' : ''}`}
           onClick={() => setShowSettings((s) => !s)}
           title="Connection settings"
         >
-          {connected ? '● Synced with Google Sheets' : '○ Local only'}
+          <span className="dot" aria-hidden="true" />
+          {connected ? 'Synced with Google Sheets' : 'Local only'}
         </button>
       </header>
 
@@ -206,55 +218,93 @@ function App() {
         </div>
       )}
 
-      <section className="panel">
-        <h2>{editingId ? 'Edit item' : 'Add a wish'}</h2>
-        <form onSubmit={handleSubmit} className="add-form">
-          <input
-            className="grow"
-            placeholder="What do you wish for?"
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            required
-          />
-          <input
-            type="number"
-            min="0"
-            step="any"
-            placeholder="Price"
-            value={draft.price}
-            onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-          />
-          <input
-            type="url"
-            className="grow"
-            placeholder="Link (optional)"
-            value={draft.link}
-            onChange={(e) => setDraft({ ...draft, link: e.target.value })}
-          />
-          <select
-            value={draft.priority}
-            onChange={(e) =>
-              setDraft({ ...draft, priority: e.target.value as Priority })
-            }
+      {counts.all > 0 && (
+        <section className="stats">
+          <div className="stats-text">
+            <span>
+              <strong>{counts.got}</strong> of <strong>{counts.all}</strong>{' '}
+              wishes granted
+            </span>
+            {wantedTotal > 0 && (
+              <span className="stats-total">
+                Still wishing for <strong>{formatPrice(wantedTotal)}</strong>
+              </span>
+            )}
+          </div>
+          <div
+            className="progress"
+            role="progressbar"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Wishes granted"
           >
-            {PRIORITIES.map((p) => (
-              <option key={p} value={p}>
-                {PRIORITY_LABEL[p]}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="primary" disabled={busy}>
-            {editingId ? 'Save changes' : 'Add'}
-          </button>
-          {editingId && (
-            <button type="button" onClick={cancelEdit}>
-              Cancel
+            <div className="progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+        </section>
+      )}
+
+      <section className={`panel add-panel ${editingId ? 'is-editing' : ''}`}>
+        <h2>{editingId ? '✏️ Edit item' : '✨ Add a wish'}</h2>
+        <form onSubmit={handleSubmit} className="add-form">
+          <label className="field grow">
+            <span>Wish</span>
+            <input
+              placeholder="What do you wish for?"
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+              required
+            />
+          </label>
+          <label className="field field-price">
+            <span>Price</span>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              placeholder="0"
+              value={draft.price}
+              onChange={(e) => setDraft({ ...draft, price: e.target.value })}
+            />
+          </label>
+          <label className="field grow">
+            <span>Link</span>
+            <input
+              type="url"
+              placeholder="https:// (optional)"
+              value={draft.link}
+              onChange={(e) => setDraft({ ...draft, link: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>Priority</span>
+            <select
+              value={draft.priority}
+              onChange={(e) =>
+                setDraft({ ...draft, priority: e.target.value as Priority })
+              }
+            >
+              {PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {PRIORITY_LABEL[p]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="primary" disabled={busy}>
+              {editingId ? 'Save changes' : '+ Add wish'}
             </button>
-          )}
+            {editingId && (
+              <button type="button" onClick={cancelEdit}>
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
       </section>
 
-      <nav className="filters">
+      <nav className="filters" aria-label="Filter wishes">
         {(['all', 'wanted', 'got'] as Filter[]).map((f) => (
           <button
             key={f}
@@ -262,25 +312,30 @@ function App() {
             className={filter === f ? 'is-active' : ''}
             onClick={() => setFilter(f)}
           >
-            {f === 'all' ? 'All' : f === 'wanted' ? 'Still wanted' : 'Got it'}{' '}
+            {f === 'all' ? 'All' : f === 'wanted' ? 'Still wanted' : 'Got it'}
             <span className="count">{counts[f]}</span>
           </button>
         ))}
-        {wantedTotal > 0 && (
-          <span className="total">
-            Wanted total: <strong>{formatPrice(wantedTotal)}</strong>
-          </span>
-        )}
       </nav>
 
       {loading ? (
-        <p className="empty">Loading your wishes…</p>
+        <div className="empty">
+          <span className="empty-icon" aria-hidden="true">
+            ⏳
+          </span>
+          <p>Loading your wishes…</p>
+        </div>
       ) : visible.length === 0 ? (
-        <p className="empty">
-          {items.length === 0
-            ? 'Nothing here yet — add your first wish above!'
-            : 'No items match this filter.'}
-        </p>
+        <div className="empty">
+          <span className="empty-icon" aria-hidden="true">
+            {items.length === 0 ? '🌠' : '🔍'}
+          </span>
+          <p>
+            {items.length === 0
+              ? 'Nothing here yet — make your first wish above!'
+              : 'No items match this filter.'}
+          </p>
+        </div>
       ) : (
         <ul className="items">
           {visible.map((item) => {
@@ -290,14 +345,18 @@ function App() {
                 key={item.id}
                 className={`item ${item.bought ? 'is-bought' : ''}`}
               >
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={item.bought}
-                    onChange={() => toggleBought(item)}
-                    disabled={busy}
-                  />
-                </label>
+                <input
+                  type="checkbox"
+                  className="check"
+                  checked={item.bought}
+                  onChange={() => toggleBought(item)}
+                  disabled={busy}
+                  aria-label={
+                    item.bought
+                      ? `Mark "${item.name}" as still wanted`
+                      : `Mark "${item.name}" as got`
+                  }
+                />
                 <div className="item-body">
                   <div className="item-title">
                     <span className="item-name">{item.name}</span>
@@ -306,23 +365,28 @@ function App() {
                     </span>
                   </div>
                   <div className="item-meta">
-                    {price && <span>{price}</span>}
+                    {price && <span className="price">{price}</span>}
                     {item.link && (
                       <a href={item.link} target="_blank" rel="noreferrer">
-                        View ↗
+                        View item ↗
                       </a>
                     )}
                     <span className="muted">added {item.added}</span>
                   </div>
                 </div>
                 <div className="item-actions">
-                  <button type="button" onClick={() => startEdit(item)}>
+                  <button
+                    type="button"
+                    onClick={() => startEdit(item)}
+                    title="Edit"
+                  >
                     Edit
                   </button>
                   <button
                     type="button"
                     className="danger"
                     onClick={() => remove(item)}
+                    title="Delete"
                   >
                     Delete
                   </button>
